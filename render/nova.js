@@ -270,8 +270,14 @@ function setupPolling(isThrottled = null) {
 }
 
 // Handle SPA navigation dynamically with standards-compliant scroll history restoration
+let currentNavController = null;
 async function navigateTo(path, isHMR = false, resetScroll = false) {
     try {
+        if (currentNavController) {
+            currentNavController.abort();
+        }
+        currentNavController = new AbortController();
+
         const scrollX = window.scrollX;
         const scrollY = window.scrollY;
 
@@ -283,7 +289,8 @@ async function navigateTo(path, isHMR = false, resetScroll = false) {
         const response = await fetch('/nova/navigate', {
             method: 'POST',
             headers: headers,
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            signal: currentNavController.signal
         });
 
         if (response.ok) {
@@ -305,6 +312,7 @@ async function navigateTo(path, isHMR = false, resetScroll = false) {
             }
         }
     } catch (error) {
+        if (error && error.name === 'AbortError') return;
         console.error('NovaCPP navigation error:', error);
     }
 }
@@ -359,9 +367,13 @@ function renderBuildErrorOverlay(errorText) {
 window.renderBuildErrorOverlay = renderBuildErrorOverlay;
 window.removeBuildErrorOverlay = removeBuildErrorOverlay;
 
-// NovaCPP Fast Refresh & HMR Client
+// NovaCPP Fast Refresh & HMR Client (disabled on deployed production domains to prevent proxy reconnect reloads)
 function initHMR() {
     if (typeof EventSource === 'undefined') return;
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+        return;
+    }
 
     let hmrSource = null;
     let isReconnecting = false;
@@ -812,6 +824,11 @@ document.addEventListener('click', async (e) => {
         e.preventDefault();
         const path = linkEl.getAttribute('href');
         if (path) {
+            // Instant optimistic active-tab highlight in navbar
+            if (linkEl.classList.contains('li-nav-item')) {
+                document.querySelectorAll('.li-nav-links .li-nav-item').forEach(el => el.classList.remove('active'));
+                linkEl.classList.add('active');
+            }
             // Save current scroll position to current history entry before leaving
             if (window.history && window.history.replaceState) {
                 window.history.replaceState({ scrollX: window.scrollX, scrollY: window.scrollY }, "");
