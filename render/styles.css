@@ -3179,3 +3179,131 @@ button:active {
 :root[data-theme="dark"] .li-nav-premium .li-nav-label {
     color: #F8C77E;
 }
+
+
+/* ==========================================================================
+   EXACT NAVBAR & NOTIFICATION TAB ALIGNMENT FIX
+   ========================================================================== */
+.li-navbar-inner {
+    max-width: 1128px;
+    padding: 0 16px;
+    height: 52px;
+}
+
+.li-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 52px;
+}
+
+.li-nav-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    padding: 0 6px;
+    height: 52px;
+    gap: 3px;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+
+.li-nav-icon {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.li-nav-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.li-nav-label {
+    font-size: 12px;
+    line-height: 14px;
+    white-space: nowrap;
+}
+
+.li-nav-badge {
+    position: absolute;
+    top: -4px;
+    right: -7px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #CC1016;
+    color: #FFFFFF;
+    font-size: 10.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--li-surface);
+    box-sizing: border-box;
+    line-height: 1;
+}
+
+.li-gold-chip-lg {
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+}
+
+.li-nav-premium {
+    min-width: auto;
+    padding: 0 8px;
+}
+
+/* Notification Filter Pills & Row Alignment */
+.li-notif-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+}
+
+.li-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 14px;
+    text-decoration: none;
+    box-sizing: border-box;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.li-notif-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+}
+
+.li-notif-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.li-notif-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    min-width: 36px;
+    flex-shrink: 0;
+}
