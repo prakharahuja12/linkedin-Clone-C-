@@ -1,0 +1,32 @@
+# Build outputs & CMake artifacts
+build/
+out/
+*.exe
+*.dll
+*.a
+*.lib
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# Dependencies & bundled vendor assets
+node_modules/
+render/dist/
+
+# Local SQLite database & WAL files
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Environment & secrets
+.env
+.env.local
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
