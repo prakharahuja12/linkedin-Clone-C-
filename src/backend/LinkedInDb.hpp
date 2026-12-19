@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Database.hpp"
+#include "TursoSync.hpp"
 #include <string>
 #include <vector>
 #include <map>
@@ -565,6 +566,94 @@ inline void initSchemaAndSuperSeed() {
         db.execute("INSERT INTO li_news (title, time_ago, readers) VALUES (?, ?, ?);", "Why calm UI design is winning B2B apps", "1d ago", "7,190 readers");
         db.execute("INSERT INTO li_news (title, time_ago, readers) VALUES (?, ?, ?);", "Remote vs. hybrid trends in 2026", "1d ago", "31,200 readers");
         db.execute("INSERT INTO li_news (title, time_ago, readers) VALUES (?, ?, ?);", "AI agent runtimes move to native code", "2d ago", "18,640 readers");
+    });
+}
+
+inline void syncToTursoOnStartup() {
+    auto& turso = linked_turso::TursoSync::instance();
+    turso.initialize();
+    if (!turso.isEnabled()) return;
+
+    np::WorkerPool::defaultPool().enqueue([]() {
+        using linked_turso::TursoArg;
+        auto& t = linked_turso::TursoSync::instance();
+
+        // 1. Ensure schema exists in Turso Cloud
+        std::vector<std::pair<std::string, std::vector<TursoArg>>> ddl = {
+            {"CREATE TABLE IF NOT EXISTS li_profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, headline TEXT NOT NULL, location TEXT NOT NULL, about TEXT NOT NULL, initials TEXT NOT NULL, avatar_bg TEXT NOT NULL, banner_bg TEXT NOT NULL, connections INTEGER DEFAULT 500, followers INTEGER DEFAULT 1200, profile_views INTEGER DEFAULT 148, post_impressions INTEGER DEFAULT 2419, is_me INTEGER DEFAULT 0, is_connected INTEGER DEFAULT 0, connection_pending INTEGER DEFAULT 0, is_following INTEGER DEFAULT 0, skills TEXT DEFAULT '');", {}},
+            {"CREATE TABLE IF NOT EXISTS li_experiences (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT NOT NULL, title TEXT NOT NULL, company TEXT NOT NULL, duration TEXT NOT NULL, location TEXT NOT NULL, description TEXT NOT NULL, logo_bg TEXT NOT NULL, logo_text TEXT NOT NULL);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_education (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT NOT NULL, school TEXT NOT NULL, degree TEXT NOT NULL, years TEXT NOT NULL, logo_bg TEXT NOT NULL, logo_text TEXT NOT NULL);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id TEXT NOT NULL, author_name TEXT NOT NULL, author_headline TEXT NOT NULL, author_initials TEXT NOT NULL, author_bg TEXT NOT NULL, degree_badge TEXT DEFAULT '1st', time_ago TEXT DEFAULT 'Just now', category TEXT DEFAULT 'Engineering', content TEXT NOT NULL, attachment_title TEXT DEFAULT '', attachment_subtitle TEXT DEFAULT '', attachment_tag TEXT DEFAULT '', likes INTEGER DEFAULT 0, reposts INTEGER DEFAULT 0, liked_by_me INTEGER DEFAULT 0, reposted_by_me INTEGER DEFAULT 0, show_comments INTEGER DEFAULT 0, dismissed INTEGER DEFAULT 0);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, author_name TEXT NOT NULL, author_headline TEXT NOT NULL, author_initials TEXT NOT NULL, author_bg TEXT NOT NULL, time_ago TEXT DEFAULT 'Just now', text TEXT NOT NULL);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_invitations (id TEXT PRIMARY KEY, name TEXT NOT NULL, headline TEXT NOT NULL, initials TEXT NOT NULL, avatar_bg TEXT NOT NULL, mutuals TEXT NOT NULL, note TEXT DEFAULT '', handled INTEGER DEFAULT 0, accepted INTEGER DEFAULT 0);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, company TEXT NOT NULL, company_initials TEXT NOT NULL, company_bg TEXT NOT NULL, location TEXT NOT NULL, workplace_type TEXT NOT NULL, salary TEXT NOT NULL, posted_ago TEXT NOT NULL, applicants INTEGER DEFAULT 0, easy_apply INTEGER DEFAULT 1, saved INTEGER DEFAULT 0, applied INTEGER DEFAULT 0, description TEXT NOT NULL, skills TEXT NOT NULL);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_conversations (id TEXT PRIMARY KEY, peer_name TEXT NOT NULL, peer_headline TEXT NOT NULL, peer_initials TEXT NOT NULL, peer_bg TEXT NOT NULL, online INTEGER DEFAULT 1, last_time TEXT NOT NULL, unread_count INTEGER DEFAULT 0);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, conv_id TEXT NOT NULL, sender_name TEXT NOT NULL, is_me INTEGER DEFAULT 0, time_label TEXT NOT NULL, text TEXT NOT NULL);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, actor_initials TEXT NOT NULL, actor_bg TEXT NOT NULL, text TEXT NOT NULL, time_ago TEXT NOT NULL, target_link TEXT NOT NULL, unread INTEGER DEFAULT 1);", {}},
+            {"CREATE TABLE IF NOT EXISTS li_news (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, time_ago TEXT NOT NULL, readers TEXT NOT NULL);", {}}
+        };
+        t.executeBatchSync(ddl);
+
+        // 2. Sync super-seeded rows idempotently (INSERT OR IGNORE)
+        std::vector<std::pair<std::string, std::vector<TursoArg>>> seedBatch;
+        for (auto& r : Database::query("SELECT * FROM li_profiles;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::text(r["id"]), TursoArg::text(r["name"]), TursoArg::text(r["headline"]), TursoArg::text(r["location"]),
+                 TursoArg::text(r["about"]), TursoArg::text(r["initials"]), TursoArg::text(r["avatar_bg"]), TursoArg::text(r["banner_bg"]),
+                 TursoArg::integer(r["connections"]), TursoArg::integer(r["followers"]), TursoArg::integer(r["profile_views"]), TursoArg::integer(r["post_impressions"]),
+                 TursoArg::integer(r["is_me"]), TursoArg::integer(r["is_connected"]), TursoArg::integer(r["connection_pending"]), TursoArg::integer(r["is_following"]),
+                 TursoArg::text(r["skills"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_posts;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_posts (id, author_id, author_name, author_headline, author_initials, author_bg, degree_badge, time_ago, category, content, attachment_title, attachment_subtitle, attachment_tag, likes, reposts, liked_by_me, reposted_by_me, show_comments, dismissed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::integer(r["id"]), TursoArg::text(r["author_id"]), TursoArg::text(r["author_name"]), TursoArg::text(r["author_headline"]),
+                 TursoArg::text(r["author_initials"]), TursoArg::text(r["author_bg"]), TursoArg::text(r["degree_badge"]), TursoArg::text(r["time_ago"]),
+                 TursoArg::text(r["category"]), TursoArg::text(r["content"]), TursoArg::text(r["attachment_title"]), TursoArg::text(r["attachment_subtitle"]),
+                 TursoArg::text(r["attachment_tag"]), TursoArg::integer(r["likes"]), TursoArg::integer(r["reposts"]), TursoArg::integer(r["liked_by_me"]),
+                 TursoArg::integer(r["reposted_by_me"]), TursoArg::integer(r["show_comments"]), TursoArg::integer(r["dismissed"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_jobs;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_jobs (id, title, company, company_initials, company_bg, location, workplace_type, salary, posted_ago, applicants, easy_apply, saved, applied, description, skills) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::integer(r["id"]), TursoArg::text(r["title"]), TursoArg::text(r["company"]), TursoArg::text(r["company_initials"]),
+                 TursoArg::text(r["company_bg"]), TursoArg::text(r["location"]), TursoArg::text(r["workplace_type"]), TursoArg::text(r["salary"]),
+                 TursoArg::text(r["posted_ago"]), TursoArg::integer(r["applicants"]), TursoArg::integer(r["easy_apply"]), TursoArg::integer(r["saved"]),
+                 TursoArg::integer(r["applied"]), TursoArg::text(r["description"]), TursoArg::text(r["skills"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_invitations;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_invitations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::text(r["id"]), TursoArg::text(r["name"]), TursoArg::text(r["headline"]), TursoArg::text(r["initials"]),
+                 TursoArg::text(r["avatar_bg"]), TursoArg::text(r["mutuals"]), TursoArg::text(r["note"]), TursoArg::integer(r["handled"]), TursoArg::integer(r["accepted"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_conversations;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_conversations VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::text(r["id"]), TursoArg::text(r["peer_name"]), TursoArg::text(r["peer_headline"]), TursoArg::text(r["peer_initials"]),
+                 TursoArg::text(r["peer_bg"]), TursoArg::integer(r["online"]), TursoArg::text(r["last_time"]), TursoArg::integer(r["unread_count"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_messages;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_messages (id, conv_id, sender_name, is_me, time_label, text) VALUES (?, ?, ?, ?, ?, ?);",
+                {TursoArg::integer(r["id"]), TursoArg::text(r["conv_id"]), TursoArg::text(r["sender_name"]), TursoArg::integer(r["is_me"]),
+                 TursoArg::text(r["time_label"]), TursoArg::text(r["text"])}
+            });
+        }
+        for (auto& r : Database::query("SELECT * FROM li_notifications;")) {
+            seedBatch.push_back({
+                "INSERT OR IGNORE INTO li_notifications (id, type, actor_initials, actor_bg, text, time_ago, target_link, unread) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                {TursoArg::integer(r["id"]), TursoArg::text(r["type"]), TursoArg::text(r["actor_initials"]), TursoArg::text(r["actor_bg"]),
+                 TursoArg::text(r["text"]), TursoArg::text(r["time_ago"]), TursoArg::text(r["target_link"]), TursoArg::integer(r["unread"])}
+            });
+        }
+        t.executeBatchSync(seedBatch);
     });
 }
 

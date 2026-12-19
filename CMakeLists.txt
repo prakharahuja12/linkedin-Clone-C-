@@ -38,7 +38,7 @@ endif()
 
 if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0A00 WINVER=0x0A00)
-    target_link_libraries(NovaCPP PRIVATE sqlite3_static ws2_32)
+    target_link_libraries(NovaCPP PRIVATE sqlite3_static ws2_32 winhttp)
     if(MINGW)
         target_link_options(NovaCPP PRIVATE -Wl,--allow-multiple-definition)
     endif()

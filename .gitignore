@@ -24,6 +24,7 @@ data/
 # Environment & secrets
 .env
 .env.local
+.env.production
 
 # IDE & OS files
 .vscode/

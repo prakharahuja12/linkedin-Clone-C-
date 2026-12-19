@@ -91,6 +91,7 @@ int main() {
 
     // 3. Create LinkedIn SQL tables & super-seed demo data for judges
     linked_sql::initSchemaAndSuperSeed();
+    linked_sql::syncToTursoOnStartup();
 
     // 4. Initialize Sessions
     Auth::initializeSessions();
@@ -132,6 +133,13 @@ int main() {
             me["id"], me["name"], me["headline"], me["initials"], me["avatar_bg"],
             cat, it->second, attTitle, attSub, attTag
         );
+        using linked_turso::TursoArg;
+        linked_turso::TursoSync::instance().replicateAsync(
+            "INSERT INTO li_posts (author_id, author_name, author_headline, author_initials, author_bg, degree_badge, time_ago, category, content, attachment_title, attachment_subtitle, attachment_tag, likes, reposts, liked_by_me) "
+            "VALUES (?, ?, ?, ?, ?, '1st', 'Just now', ?, ?, ?, ?, ?, 1, 0, 1);",
+            {TursoArg::text(me["id"]), TursoArg::text(me["name"]), TursoArg::text(me["headline"]), TursoArg::text(me["initials"]), TursoArg::text(me["avatar_bg"]),
+             TursoArg::text(cat), TursoArg::text(it->second), TursoArg::text(attTitle), TursoArg::text(attSub), TursoArg::text(attTag)}
+        );
     });
 
     np.onForm("toggle_like", [](const std::map<std::string, std::string>& form) {
@@ -143,6 +151,10 @@ int main() {
             "  liked_by_me = CASE WHEN liked_by_me = 1 THEN 0 ELSE 1 END "
             "WHERE id = ?;",
             postId
+        );
+        linked_turso::TursoSync::instance().replicateAsync(
+            "UPDATE li_posts SET likes = CASE WHEN liked_by_me = 1 THEN MAX(0, likes - 1) ELSE likes + 1 END, liked_by_me = CASE WHEN liked_by_me = 1 THEN 0 ELSE 1 END WHERE id = ?;",
+            {linked_turso::TursoArg::integer(postId)}
         );
     });
 
@@ -299,10 +311,14 @@ int main() {
     });
 
     np.json("/api/db-stats", [](const httplib::Request&) -> np::JsonResponse {
+        auto& turso = linked_turso::TursoSync::instance();
         std::ostringstream oss;
-        oss << "{\"engine\":\"SQLite WAL\""
+        oss << "{\"engine\":\"SQLite WAL + Turso libSQL\""
             << ",\"available_connections\":" << Database::getAvailableConnections()
             << ",\"pool_capacity\":" << Database::getPoolCapacity()
+            << ",\"turso_enabled\":" << (turso.isEnabled() ? "true" : "false")
+            << ",\"turso_status\":\"" << jsonEscape(turso.lastStatus()) << "\""
+            << ",\"turso_synced_statements\":" << turso.syncedCount()
             << ",\"tables\":{"
             << "\"li_profiles\":" << Database::queryScalar("SELECT COUNT(*) FROM li_profiles;", "0")
             << ",\"li_posts\":" << Database::queryScalar("SELECT COUNT(*) FROM li_posts;", "0")
