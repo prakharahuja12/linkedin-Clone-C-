@@ -6,20 +6,22 @@ FROM ubuntu:22.04 AS builder
 # Prevent interactive prompts during apt-get
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install C++ Build Tools, OpenSSL, and Node.js for pre-bundling
+# Install C++ Build Tools, OpenSSL, curl, and Node.js 20 LTS for esbuild
 RUN apt-get update && apt-get install -y \
     build-essential \
     cmake \
     libssl-dev \
-    nodejs \
-    npm \
+    curl \
+    ca-certificates \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# 1. Install npm dependencies and pre-bundle vendor modules
+# 1. Install npm dependencies (defer postinstall until scripts/ is copied)
 COPY package*.json ./
-RUN npm install
+RUN npm install --ignore-scripts
 
 # 2. Copy source code and static assets
 COPY . .
