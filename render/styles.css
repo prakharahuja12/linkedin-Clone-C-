@@ -3134,3 +3134,48 @@ button:active {
     .li-people-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .li-net-puzzle-strip { grid-template-columns: 1fr; }
 }
+
+
+/* ==========================================================================
+   THEME TOGGLE & DARK MODE POLISH
+   ========================================================================== */
+.li-theme-toggle-nav {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--li-border);
+    background: var(--li-surface-alt);
+    color: var(--li-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+    margin-left: 6px;
+    flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s;
+}
+.li-theme-toggle-nav:hover {
+    background: var(--li-blue-soft);
+    border-color: var(--li-blue);
+}
+
+:root[data-theme="dark"] .li-msg-search-input {
+    background: var(--li-surface-alt);
+    border-color: var(--li-border);
+}
+:root[data-theme="dark"] .li-start-post-btn {
+    border-color: var(--li-border);
+    color: var(--li-text-sub);
+}
+:root[data-theme="dark"] .li-start-post-btn:hover {
+    background: var(--li-surface-alt);
+}
+:root[data-theme="dark"] .li-search-pill {
+    border-color: var(--li-border) !important;
+    background: var(--li-surface-alt) !important;
+}
+:root[data-theme="dark"] .li-nav-premium,
+:root[data-theme="dark"] .li-nav-premium .li-nav-label {
+    color: #F8C77E;
+}

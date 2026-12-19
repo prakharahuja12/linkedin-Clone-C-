@@ -235,6 +235,10 @@ public:
                         <span class="li-gold-chip-lg"></span>
                         <span class="li-nav-label">Try Premium for &#8377;0</span>
                     </a>
+                    <button type="button" class="li-theme-toggle-nav" onclick="window.toggleNovaTheme()" title="Switch Light / Dark theme" aria-label="Toggle theme">
+                        <span class="theme-icon-light">&#9728;</span>
+                        <span class="theme-icon-dark">&#9790;</span>
+                    </button>
                 </nav>
             </div>
         </header>
